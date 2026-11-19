@@ -661,7 +661,15 @@ abstract class StaffAuthenticationBackend  extends AuthenticationBackend {
         // Set TIME_BOMB to regenerate the session 10 seconds after login
         $_SESSION['TIME_BOMB'] = time() + 10;
         // Set session token
-        $staff->setSessionToken();
+        // LOCAL PATCH (WGS, 2026-11-17): force a fresh token on every
+        // successful login. Upstream setSessionToken() with no argument
+        // reuses any token already in $_SESSION, e.g. one minted for another
+        // agent by a failed login attempt, or an expired one; isValid() then
+        // fails and the agent loops back to login.php ("Session timed out
+        // due to inactivity"). See osTicket issue #6335 / PR #6949.
+        // Not fixed upstream as of v1.18.4 -- RE-APPLY AFTER UPGRADES.
+        // Original: $staff->setSessionToken();
+        $staff->setSessionToken($staff->getSessionToken());
         // Set Auth Key
         $staff->setAuthKey($authkey);
         Signal::send('auth.login.succeeded', $staff);
@@ -853,7 +861,10 @@ abstract class UserAuthenticationBackend  extends AuthenticationBackend {
         // Tag the user and associated ticket in the SESSION
         $this->setAuthKey($user, $bk, $authkey);
         // Set Session Token
-        $user->setSessionToken();
+        // LOCAL PATCH (WGS, 2026-11-17): force a fresh token on login; same
+        // stale-token bug as the agent login above (osTicket #6335 / PR #6949).
+        // RE-APPLY AFTER UPGRADES. Original: $user->setSessionToken();
+        $user->setSessionToken($user->getSessionToken());
         //The backend used decides the format of the auth key.
         // XXX: encrypt to hide the bk??
         $user->setAuthKey($authkey);
